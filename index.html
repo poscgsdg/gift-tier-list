@@ -137,6 +137,14 @@ button:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid v
   <p>Розклади все чесно, а Дід Мороз (тобто я) подивиться, що потрапило в S+.</p>
 </footer>
 
+<button class="music" id="music" type="button" aria-pressed="false">&#9834; Увімкнути музику</button>
+<style>
+.music{position:fixed;right:16px;bottom:16px;z-index:58;border:2px solid #2b0c1c;background:#fff;color:#c8102e;border-radius:999px;box-shadow:3px 3px 0 #2b0c1c;font-weight:800}
+.music[aria-pressed=true]{background:#ffd34d;color:#2b0c1c}
+.toast{bottom:80px!important}
+.foot{padding-bottom:84px!important}
+</style>
+
 <script>
 {
 const TIERS=[
@@ -273,6 +281,71 @@ $('copyBtn').addEventListener('click',async()=>{
  try{await navigator.clipboard.writeText(txt);toast('Скопійовано! Встав у месенджер')}
  catch(e){const bx=$('copyBox');bx.hidden=false;bx.value=txt;bx.focus();bx.select();toast('Виділи текст і скопіюй вручну')}
 });
+
+// Фонова музика: «Щедрик» (М. Леонтович) і «Jingle Bells» (Дж. Пірпонт) — синтез у браузері
+const Mu=(()=>{
+ let ctx,master,on=false,next=0,song=0;
+ const NT={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+ const fq=n=>{const m=n.match(/^([A-G])([#b]?)(\d)$/);const k=NT[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0);return 440*2**((12*(+m[3]+1)+k-69)/12)};
+ function tone(t,f,d,v,bass){
+  const o=ctx.createOscillator(),g=ctx.createGain(),end=bass?d+.8:1.4;
+  o.type=bass?'triangle':'sine';o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+end);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+end+.05);
+  if(!bass){const o2=ctx.createOscillator(),g2=ctx.createGain();o2.frequency.value=f*3;
+   g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(v*.12,t+.005);g2.gain.exponentialRampToValueAtTime(.0001,t+.4);
+   o2.connect(g2);g2.connect(master);o2.start(t);o2.stop(t+.45)}
+ }
+ const put=(ev,arr,at,v)=>{let x=at;for(const[n,d]of arr){ev.push([x,n,d,v,0]);x+=d}return x};
+ function shchedryk(){
+  const ev=[],ost=[['Bb4',1],['A4',.5],['Bb4',.5],['G4',1]],bass=['G3','F3','Eb3','D3'],
+   hi=[['D5',1],['C5',.5],['D5',.5],['Bb4',1]],
+   C=[[['G5',.5],['G5',.5],['G5',.5],['F5',.5],['Eb5',1]],[['D5',.5],['D5',.5],['D5',.5],['C5',.5],['Bb4',1]],[['C5',.5],['C5',.5],['C5',.5],['D5',.5],['C5',1]],[['G4',.5],['A4',.5],['Bb4',.5],['A4',.5],['G4',1]]];
+  for(let b=0;b<16;b++){const at=b*3;
+   put(ev,ost,at,b>=8&&b<12?.3:.55);ev.push([at,bass[b%4],3,.45,1]);
+   if(b>=4&&b<8)put(ev,hi,at,.45);
+   if(b>=8&&b<12)put(ev,C[b-8],at,.55)}
+  ev.push([48,'G2',4,.45,1],[48,'G4',2,.45,0],[48,'D5',2,.3,0]);
+  return{beat:.4,len:54,ev}
+ }
+ function jingle(){
+  const ev=[],A=[['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5]],
+   e1=[['E5',1],['D5',1],['D5',1],['E5',1],['D5',2],['G5',2]],e2=[['G5',1],['G5',1],['F5',1],['D5',1],['C5',4]],
+   roots='C3 C3 C3 C3 F3 C3 D3 G3 C3 C3 C3 C3 F3 C3 G3 C3'.split(' ');
+  let x=put(ev,A,0,.5);x=put(ev,e1,x,.5);x=put(ev,A,x,.5);put(ev,e2,x,.5);
+  roots.forEach((r,i)=>{ev.push([i*4,r,2,.4,1]);if(i<15)ev.push([i*4+2,r,2,.3,1])});
+  return{beat:.33,len:68,ev}
+ }
+ const SONGS=[shchedryk,jingle];
+ function tick(){
+  if(!on||!ctx||ctx.state!=='running'||ctx.currentTime<next-1.5)return;
+  const s=SONGS[song](),t0=Math.max(next,ctx.currentTime+.1);
+  for(const[b,n,d,v,bass]of s.ev)tone(t0+b*s.beat,fq(n),d*s.beat,v,bass);
+  next=t0+s.len*s.beat;song=(song+1)%SONGS.length;
+ }
+ function init(){
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+  ctx=new AC();master=ctx.createGain();master.gain.value=.07;master.connect(ctx.destination);
+  const dl=ctx.createDelay(),fb=ctx.createGain(),wet=ctx.createGain();dl.delayTime.value=.3;fb.gain.value=.25;wet.gain.value=.35;
+  master.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(ctx.destination);
+  setInterval(tick,400);return true;
+ }
+ const ui=()=>{const b=$('music');b.setAttribute('aria-pressed',on);b.innerHTML=on?'&#9834; Музика грає':'&#9834; Увімкнути музику'};
+ return{
+  start(){try{if(!ctx&&!init())return Promise.resolve();on=true;ui();return ctx.resume().then(tick).catch(()=>{})}catch(e){on=false;ui();return Promise.resolve()}},
+  get running(){return !!ctx&&ctx.state==='running'},
+  stop(){on=false;try{ctx&&ctx.suspend()}catch(e){}ui()},
+  get on(){return on},
+  vis(){if(!ctx)return;try{document.hidden?ctx.suspend():on&&ctx.resume()}catch(e){}}
+ };
+})();
+let mpref=null;try{mpref=localStorage.getItem('tl-music')}catch(e){}
+const GEST=['pointerdown','pointerup','click','touchend','keydown'];
+const unfirst=()=>GEST.forEach(n=>document.removeEventListener(n,first,true));
+function first(e){if(e.target.closest&&e.target.closest('#music'))return;if(mpref==='off'){unfirst();return}Mu.start().then(()=>{if(Mu.running)unfirst()})}
+GEST.forEach(n=>document.addEventListener(n,first,true));
+$('music').addEventListener('click',()=>{unfirst();if(Mu.on){Mu.stop();mpref='off'}else{Mu.start();mpref='on'}try{localStorage.setItem('tl-music',mpref)}catch(e){}});
+document.addEventListener('visibilitychange',()=>Mu.vis());
 render();
 }
 </script>
