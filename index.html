@@ -46,7 +46,7 @@ button:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid v
 <header class="top"><div class="snow"></div>
   <div class="wrap">
     <h1>Новорічний тір-лист <span>подарунків</span></h1>
-    <p>Розклади подарунки по тірах: S+ — хочу найбільше, D — ну таке. Тягни наліпки по рядах (або тапни наліпку, а потім рядок). Додавай свої, перейменовуй списки — все запам'ятовується в цьому браузері.</p>
+    <p id="intro">Розклади подарунки по тірах: S+ — хочу найбільше, D — ну таке. Тягни наліпки по рядах (або тапни наліпку, а потім рядок). Додавай свої, перейменовуй списки — все запам'ятовується в цьому браузері.</p>
     <p class="count" id="count"></p>
     <div class="tabs" id="tabs" role="tablist"></div>
   </div>
@@ -83,6 +83,23 @@ button:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid v
 .note{font-size:13px;color:var(--plum);margin:10px 0 0}
 @media(max-width:600px){.tools button{flex:1}.zone{padding:8px}}
 </style>
+<style>
+.view{padding:20px max(5vw,16px) 8px}
+.vtop{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.vtop h2{font-size:clamp(24px,4vw,36px)}
+.vfav{border:2px solid var(--ink);border-radius:18px;background:var(--lemon);color:#2b0c1c;padding:16px;margin-bottom:22px;box-shadow:5px 5px 0 var(--ink)}
+.vfav h3,.vl h3{margin:0 0 10px;font:600 20px/1.2 Unbounded,sans-serif}
+.vfav .zone{background:transparent;padding:0;min-height:0}
+.vl{margin-bottom:24px}
+.vchip{cursor:default}
+.viewing #tabs,.viewing #intro,.viewing main.board,.viewing .fun{display:none}
+.viewing .top{padding-bottom:28px}
+</style>
+<section class="view wrap" id="view" hidden>
+  <div class="vtop"><h2 id="vtitle">Ось куди що поставлено</h2><button class="primary" id="vown" type="button">Зробити свій тір-лист</button></div>
+  <div id="vbody"></div>
+</section>
+
 <main class="board wrap">
   <div class="head">
     <input id="title" aria-label="Назва списку" maxlength="60">
@@ -123,9 +140,10 @@ button:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid v
     <div class="spinrow"><button class="primary" id="spinBtn" type="button">Крутити з усіх</button><button class="primary" id="spinTab" type="button">З цієї вкладки</button></div>
   </div>
   <div class="card">
-    <h2>Відправ мені список бажань</h2>
-    <p>Скопіюй свій рейтинг і скинь у месенджер, щоб Дід Мороз нічого не переплутав.</p>
-    <button class="primary" id="copyBtn" type="button">Скопіювати мій вибір</button>
+    <h2>Скинь мені свій вибір</h2>
+    <p>Тисни, і вийде посилання. Хто його відкриє, побачить, куди ти що поставила.</p>
+    <input id="fromName" maxlength="30" placeholder="Твоє ім'я (можна не писати)" aria-label="Твоє ім'я" style="width:100%;min-height:44px;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg)">
+    <div class="spinrow"><button class="primary" id="shareBtn" type="button">Скинути посилання</button><button id="copyBtn" type="button">Скопіювати текстом</button></div>
     <textarea id="copyBox" hidden readonly aria-label="Текст для копіювання"></textarea>
   </div>
 </section>
@@ -224,7 +242,7 @@ $('addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('newItem
 // drag + tap
 let drag=null;
 document.addEventListener('pointerdown',e=>{
- const c=e.target.closest('.chip');if(!c||e.target.closest('[data-del]')||e.button>0)return;
+ const c=e.target.closest('.chip');if(!c||c.classList.contains('vchip')||e.target.closest('[data-del]')||e.button>0)return;
  drag={z:c.dataset.z,i:+c.dataset.i,el:c,x:e.clientX,y:e.clientY,moved:false,g:null};
 });
 document.addEventListener('pointermove',e=>{
@@ -255,7 +273,7 @@ document.addEventListener('click',e=>{
  if(sel&&!e.target.closest('.chip')){const z=e.target.closest('[data-zone]');if(z)move(sel,z.dataset.zone,null)}
 });
 document.addEventListener('keydown',e=>{
- const c=e.target.closest?.('.chip');
+ let c=e.target.closest?.('.chip');if(c&&c.classList.contains('vchip'))c=null;
  if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sel={z:c.dataset.z,i:+c.dataset.i};render()}
  if(e.key==='Escape'&&sel){sel=null;render()}
 });
@@ -383,6 +401,45 @@ $('music').addEventListener('click',()=>{unfirst();if(Mu.on){Mu.stop();mpref='of
 document.addEventListener('visibilitychange',()=>Mu.vis());
 $('mnext').addEventListener('click',()=>Mu.skip());
 render();
+
+// Посилання з розкладом
+const b64u=u=>{let x='';for(let i=0;i<u.length;i++)x+=String.fromCharCode(u[i]);return btoa(x).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64u=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const b=atob(t);return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function pack(o){const raw=new TextEncoder().encode(JSON.stringify(o));
+ if('CompressionStream' in window){try{const z=new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'));return 'z'+b64u(new Uint8Array(await new Response(z).arrayBuffer()))}catch(e){}}
+ return 'j'+b64u(raw)}
+async function unpack(code){let b=unb64u(code.slice(1));
+ if(code[0]==='z'){const z=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'));b=new Uint8Array(await new Response(z).arrayBuffer())}else if(code[0]!=='j')throw new Error('bad');
+ return JSON.parse(new TextDecoder().decode(b))}
+const KEYS=TIERS.map(t=>t.k);
+function clean(d){const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+ const l=Array.isArray(d&&d.l)?d.l.slice(0,40).map(x=>{const t={};for(const k of KEYS){const a=x&&x.t&&x.t[k];if(Array.isArray(a)&&a.length)t[k]=a.slice(0,200).map(v=>str(v,80)).filter(Boolean)}return{n:str(x&&x.n,60)||'Без назви',t}}).filter(x=>Object.keys(x.t).length):[];
+ return{f:str(d&&d.f,30).trim(),l}}
+const vchip=v=>`<span class="chip vchip">${esc(v)}</span>`;
+function showView(d){
+ document.body.classList.add('viewing');$('view').hidden=false;
+ $('vtitle').textContent=d.f?`Ось що обрала ${d.f}`:'Ось куди що поставлено';
+ const fav=d.l.flatMap(l=>l.t.SS||[]);
+ $('vbody').innerHTML=(fav.length?`<div class="vfav"><h3>Найбажаніше, S+</h3><div class="zone">${fav.map(vchip).join('')}</div></div>`:'')+
+  (d.l.length?d.l.map(l=>`<div class="vl"><h3>${esc(l.n)}</h3><div class="tiers">${TIERS.filter(t=>l.t[t.k]).map(t=>`<div class="row"><div class="lab" style="background:${t.c}">${t.n}${t.d?`<small>${t.d}</small>`:''}</div><div class="zone">${l.t[t.k].map(vchip).join('')}</div></div>`).join('')}</div></div>`).join(''):'<p>Тут поки нічого не розкладено.</p>');
+ scrollTo(0,0)}
+function hideView(){document.body.classList.remove('viewing');$('view').hidden=true;$('vbody').innerHTML=''}
+async function fromHash(){const h=location.hash;if(!h.startsWith('#v=')){hideView();return}
+ try{showView(clean(await unpack(h.slice(3))))}catch(e){hideView();toast('Посилання пошкоджене, відкрито звичайний тір-лист')}}
+window.addEventListener('hashchange',fromHash);
+$('vown').addEventListener('click',()=>{history.replaceState(null,'',location.pathname+location.search);hideView()});
+$('fromName').value=st.from||'';
+$('fromName').addEventListener('input',e=>{st.from=e.target.value;save()});
+$('shareBtn').addEventListener('click',async()=>{
+ const d=clean({f:st.from||'',l:st.lists.map(l=>({n:l.name,t:l.t}))});
+ if(!d.l.length){toast('Спочатку розклади щось по тірах');return}
+ let url;try{url=location.href.split('#')[0]+'#v='+await pack(d)}catch(e){toast('Не вийшло створити посилання');return}
+ const title='Мій новорічний тір-лист подарунків';
+ if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title,text:title,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+ try{await navigator.clipboard.writeText(url);toast('Посилання скопійовано! Скинь його в месенджер')}
+ catch(e){const bx=$('copyBox');bx.hidden=false;bx.value=url;bx.focus();bx.select();toast('Виділи посилання і скопіюй вручну')}
+});
+fromHash();
 
 // Сніжинки по боках
 (()=>{const f=$('flakes'),N=innerWidth<600?14:28,G=['❄︎','❅︎','❆︎','✻︎'];let h='';
