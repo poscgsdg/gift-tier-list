@@ -147,9 +147,10 @@ button:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid v
 @keyframes fall{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(var(--sw),27vh) rotate(90deg)}50%{transform:translate(0,55vh) rotate(180deg)}75%{transform:translate(calc(var(--sw)*-1),82vh) rotate(270deg)}100%{transform:translate(0,calc(100vh + 60px)) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.flakes{display:none}}
 </style>
-<button class="music" id="music" type="button" aria-pressed="false">&#9834; Увімкнути музику</button>
+<div class="mbox"><button class="music" id="mnext" type="button" aria-label="Наступна пісня" hidden>&#187;</button><button class="music" id="music" type="button" aria-pressed="false">&#9834; Увімкнути музику</button></div>
 <style>
-.music{position:fixed;right:16px;bottom:16px;z-index:58;border:2px solid #2b0c1c;background:#fff;color:#c8102e;border-radius:999px;box-shadow:3px 3px 0 #2b0c1c;font-weight:800}
+.mbox{position:fixed;right:16px;bottom:16px;z-index:58;display:flex;gap:8px;max-width:calc(100vw - 32px)}
+.music{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:2px solid #2b0c1c;background:#fff;color:#c8102e;border-radius:999px;box-shadow:3px 3px 0 #2b0c1c;font-weight:800}
 .music[aria-pressed=true]{background:#ffd34d;color:#2b0c1c}
 .toast{bottom:80px!important}
 .foot{padding-bottom:84px!important}
@@ -292,47 +293,71 @@ $('copyBtn').addEventListener('click',async()=>{
  catch(e){const bx=$('copyBox');bx.hidden=false;bx.value=txt;bx.focus();bx.select();toast('Виділи текст і скопіюй вручну')}
 });
 
-// Фонова музика: «Щедрик» (М. Леонтович) і «Jingle Bells» (Дж. Пірпонт) — синтез у браузері
+// Фонова музика: народні та класичні мелодії, вільні від авторських прав, синтез у браузері
 const Mu=(()=>{
- let ctx,master,on=false,next=0,song=0;
+ let ctx,master,on=false,next=0,song=0,cur=[],name='';
  const NT={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
  const fq=n=>{const m=n.match(/^([A-G])([#b]?)(\d)$/);const k=NT[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0);return 440*2**((12*(+m[3]+1)+k-69)/12)};
  function tone(t,f,d,v,bass){
-  const o=ctx.createOscillator(),g=ctx.createGain(),end=bass?d+.8:1.4;
+  const o=ctx.createOscillator(),g=ctx.createGain(),end=bass?d+.8:Math.max(1.2,d+.6);
   o.type=bass?'triangle':'sine';o.frequency.value=f;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+end);
-  o.connect(g);g.connect(master);o.start(t);o.stop(t+end+.05);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+end+.05);cur.push(o);
   if(!bass){const o2=ctx.createOscillator(),g2=ctx.createGain();o2.frequency.value=f*3;
    g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(v*.12,t+.005);g2.gain.exponentialRampToValueAtTime(.0001,t+.4);
-   o2.connect(g2);g2.connect(master);o2.start(t);o2.stop(t+.45)}
+   o2.connect(g2);g2.connect(master);o2.start(t);o2.stop(t+.45);cur.push(o2)}
  }
- const put=(ev,arr,at,v)=>{let x=at;for(const[n,d]of arr){ev.push([x,n,d,v,0]);x+=d}return x};
- function shchedryk(){
-  const ev=[],ost=[['Bb4',1],['A4',.5],['Bb4',.5],['G4',1]],bass=['G3','F3','Eb3','D3'],
-   hi=[['D5',1],['C5',.5],['D5',.5],['Bb4',1]],
-   C=[[['G5',.5],['G5',.5],['G5',.5],['F5',.5],['Eb5',1]],[['D5',.5],['D5',.5],['D5',.5],['C5',.5],['Bb4',1]],[['C5',.5],['C5',.5],['C5',.5],['D5',.5],['C5',1]],[['G4',.5],['A4',.5],['Bb4',.5],['A4',.5],['G4',1]]];
-  for(let b=0;b<16;b++){const at=b*3;
-   put(ev,ost,at,b>=8&&b<12?.3:.55);ev.push([at,bass[b%4],3,.45,1]);
-   if(b>=4&&b<8)put(ev,hi,at,.45);
-   if(b>=8&&b<12)put(ev,C[b-8],at,.55)}
-  ev.push([48,'G2',4,.45,1],[48,'G4',2,.45,0],[48,'D5',2,.3,0]);
-  return{beat:.4,len:54,ev}
+ // "G4:1 E5:.5" -> події; r = пауза
+ const mel=(ev,str,at,v,tr=0)=>{let x=at;for(const tok of str.trim().split(/\s+/)){const[n,d]=tok.split(':');if(n!=='r')ev.push([x,fq(n)*2**(tr/12),+d,v,0]);x+=+d}return x};
+ const bassL=(ev,roots,at,bar,v,tr=0,hits=1)=>{roots.trim().split(/\s+/).forEach((r,i)=>{for(let h=0;h<hits;h++)ev.push([at+i*bar+h*bar/hits,fq(r+'3')*2**(tr/12),bar/hits,h?v*.75:v,1])});return at+roots.trim().split(/\s+/).length*bar};
+
+ function jingle(){const ev=[];let x=0;
+  const V='G4:1 E5:1 D5:1 C5:1 G4:3 G4:.5 G4:.5 G4:1 E5:1 D5:1 C5:1 A4:4 A4:1 F5:1 E5:1 D5:1 B4:4 G5:1 G5:1 F5:1 D5:1 E5:4 G4:1 E5:1 D5:1 C5:1 G4:4 G4:1 E5:1 D5:1 C5:1 A4:4 A4:1 F5:1 E5:1 D5:1 G5:1 G5:1 G5:1 G5:1 A5:1 G5:1 F5:1 D5:1 C5:4',
+   C='E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 G5:1 G5:1 F5:1 D5:1 C5:4',
+   VB='C C C F F G G C C C C F F G G C',CB='C C C C F C D G C C C C F C G C';
+  for(let k=0;k<2;k++){bassL(ev,VB,x,4,.35,0,2);x=mel(ev,V,x,.5);bassL(ev,CB,x,4,.35,0,2);x=mel(ev,C,x,.55)}
+  return{name:'Jingle Bells',beat:.3,len:x+2,ev}}
+
+ function shchedryk(){const ev=[],O='Bb4:1 A4:.5 Bb4:.5 G4:1',B='G F Eb D';let x=0;
+  const sec=(top,ov,tv,trTop=0)=>{bassL(ev,B,x,3,.4);for(let b=0;b<4;b++){mel(ev,O,x+b*3,ov);if(top){const t=Array.isArray(top)?top[b]:top;mel(ev,t,x+b*3,tv,trTop)}}x+=12};
+  const HI='D5:1 C5:.5 D5:.5 Bb4:1',
+   MER=['G5:.5 G5:.5 G5:.5 F5:.5 Eb5:1','D5:.5 D5:.5 D5:.5 C5:.5 Bb4:1','C5:.5 C5:.5 C5:.5 D5:.5 C5:1','G4:.5 A4:.5 Bb4:.5 A4:.5 G4:1'],
+   DING=['D5:3','C5:3','Bb4:3','A4:3'];
+  sec(null,.5);sec(HI,.5,.42);sec(MER,.3,.55);sec(DING,.45,.35);
+  sec(HI,.45,.4,12);sec(MER,.3,.55);sec(DING,.45,.35,12);sec(HI,.4,.4);
+  for(const v of [.4,.32,.24,.16]){mel(ev,O,x,v);x+=3}
+  bassL(ev,'G',x,4,.4);mel(ev,'G4:3',x,.4);mel(ev,'D5:3',x,.3);x+=4;
+  return{name:'Щедрик',beat:.38,len:x+2,ev}}
+
+ function wish(){const ev=[],tr=12;let x=0;
+  const V='G4:1 G4:.5 A4:.5 G4:.5 F#4:.5 E4:1 E4:1 E4:1 A4:1 A4:.5 B4:.5 A4:.5 G4:.5 F#4:1 D4:1 D4:1 B4:1 B4:.5 C5:.5 B4:.5 A4:.5 G4:1 E4:1 D4:.5 D4:.5 E4:1 A4:1 F#4:1',
+   C='G4:1 G4:1 G4:1 F#4:2 F#4:1 G4:1 F#4:1 E4:1 D4:2 A4:1 B4:1 A4:1 G4:1 D5:1 D4:1 D4:.5 D4:.5 E4:1 A4:1 F#4:1';
+  x=mel(ev,'D4:1',x,.5,tr);
+  bassL(ev,'G C A D E C D G',x,3,.35,0);x=mel(ev,V+' G4:2 D4:1',x,.5,tr);
+  bassL(ev,'G D E D G G D G',x,3,.35,0);x=mel(ev,C+' G4:2 D4:1',x,.5,tr);
+  bassL(ev,'G C A D E C D G',x,3,.35,0);x=mel(ev,V+' G4:2 D4:1',x,.5,tr);
+  bassL(ev,'G D E D G G D G',x,3,.35,0);x=mel(ev,C+' G4:3',x,.5,tr);
+  return{name:'We Wish You a Merry Christmas',beat:.36,len:x+2,ev}}
+
+ function deck(){const ev=[],tr=-5;let x=0;
+  const L1='G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 C5:1 B4:1 C5:2',
+   L3='D5:1.5 E5:.5 F5:1 D5:1 E5:1.5 F5:.5 G5:1 D5:1 E5:.5 F#5:.5 G5:1 A5:.5 B5:.5 C6:1 B5:1 A5:1 G5:2',
+   L4='G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 A5:.5 A5:.5 A5:.5 A5:.5 G5:1.5 F5:.5 E5:1 D5:1 C5:2';
+  for(let k=0;k<2;k++)for(const[l,b]of[[L1,'C C G C'],[L1,'C C G C'],[L3,'G C D G'],[L4,'C C F C']]){bassL(ev,b,x,4,.35,tr,2);x=mel(ev,l,x,.5,tr)}
+  return{name:'Deck the Halls',beat:.3,len:x+2,ev}}
+
+ function silent(){const ev=[],tr=7;let x=0;
+  const M='G4:1.5 A4:.5 G4:1 E4:3 G4:1.5 A4:.5 G4:1 E4:3 D5:2 D5:1 B4:3 C5:2 C5:1 G4:3 A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 D5:2 D5:1 F5:1.5 D5:.5 B4:1 C5:3 E5:3 C5:1.5 G4:.5 E4:1 G4:1.5 F4:.5 D4:1 C4:6';
+  bassL(ev,'C C C C G G C C F F C C F F C C G G C C C G C C',x,3,.3,tr);x=mel(ev,M,x,.5,tr);
+  return{name:'Silent Night',beat:.42,len:x+3,ev}}
+
+ const SONGS=[jingle,shchedryk,wish,deck,silent];
+ function sched(){
+  const s=SONGS[song](),t0=Math.max(next,ctx.currentTime+.1);cur=[];
+  for(const[b,f,d,v,bass]of s.ev)tone(t0+b*s.beat,f,d*s.beat,v,bass);
+  next=t0+s.len*s.beat;name=s.name;song=(song+1)%SONGS.length;ui();
  }
- function jingle(){
-  const ev=[],A=[['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5]],
-   e1=[['E5',1],['D5',1],['D5',1],['E5',1],['D5',2],['G5',2]],e2=[['G5',1],['G5',1],['F5',1],['D5',1],['C5',4]],
-   roots='C3 C3 C3 C3 F3 C3 D3 G3 C3 C3 C3 C3 F3 C3 G3 C3'.split(' ');
-  let x=put(ev,A,0,.5);x=put(ev,e1,x,.5);x=put(ev,A,x,.5);put(ev,e2,x,.5);
-  roots.forEach((r,i)=>{ev.push([i*4,r,2,.4,1]);if(i<15)ev.push([i*4+2,r,2,.3,1])});
-  return{beat:.33,len:68,ev}
- }
- const SONGS=[shchedryk,jingle];
- function tick(){
-  if(!on||!ctx||ctx.state!=='running'||ctx.currentTime<next-1.5)return;
-  const s=SONGS[song](),t0=Math.max(next,ctx.currentTime+.1);
-  for(const[b,n,d,v,bass]of s.ev)tone(t0+b*s.beat,fq(n),d*s.beat,v,bass);
-  next=t0+s.len*s.beat;song=(song+1)%SONGS.length;
- }
+ function tick(){if(on&&ctx&&ctx.state==='running'&&ctx.currentTime>=next-1.5)sched()}
  function init(){
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
   ctx=new AC();master=ctx.createGain();master.gain.value=.07;master.connect(ctx.destination);
@@ -340,11 +365,12 @@ const Mu=(()=>{
   master.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(ctx.destination);
   setInterval(tick,400);return true;
  }
- const ui=()=>{const b=$('music');b.setAttribute('aria-pressed',on);b.innerHTML=on?'&#9834; Музика грає':'&#9834; Увімкнути музику'};
+ const ui=()=>{const b=$('music');b.setAttribute('aria-pressed',on);b.innerHTML=on?'&#9834; '+esc(name||'Музика грає'):'&#9834; Увімкнути музику';$('mnext').hidden=!on};
  return{
   start(){try{if(!ctx&&!init())return Promise.resolve();on=true;ui();return ctx.resume().then(tick).catch(()=>{})}catch(e){on=false;ui();return Promise.resolve()}},
   get running(){return !!ctx&&ctx.state==='running'},
   stop(){on=false;try{ctx&&ctx.suspend()}catch(e){}ui()},
+  skip(){if(!on||!ctx)return;const now=ctx.currentTime;for(const o of cur){try{o.stop(now+.05)}catch(e){}}cur=[];next=0;sched()},
   get on(){return on},
   vis(){if(!ctx)return;try{document.hidden?ctx.suspend():on&&ctx.resume()}catch(e){}}
  };
@@ -356,6 +382,7 @@ function first(e){if(e.target.closest&&e.target.closest('#music'))return;if(mpre
 GEST.forEach(n=>document.addEventListener(n,first,true));
 $('music').addEventListener('click',()=>{unfirst();if(Mu.on){Mu.stop();mpref='off'}else{Mu.start();mpref='on'}try{localStorage.setItem('tl-music',mpref)}catch(e){}});
 document.addEventListener('visibilitychange',()=>Mu.vis());
+$('mnext').addEventListener('click',()=>Mu.skip());
 render();
 
 // Сніжинки по боках
