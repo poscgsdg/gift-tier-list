@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новорічний тір-лист подарунків</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@500;700&display=swap">
+<style>
+/* VOICE: ніжно й з гумором, як записка в кишені
+   IDEA: аркуш наліпок-рейтингу, який двоє клеять разом
+   PICTURE: сама дошка тірів — великі кольорові стрічки з наліпками
+   COLOUR and TYPE: гаряча малина + слива + лимонний акцент; Unbounded + Manrope
+   LAYOUT: смуга-заголовок на всю ширину, вкладки, дошка, запас наліпок */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#170b11);--ink:light-dark(#2b0c1c,#fbe9f0);--soft:light-dark(#f6e6ed,#2a1520);--line:light-dark(#ecd3de,#3a2030);--pink:#c8102e;--plum:light-dark(#4a1030,#ffb3cc);--lemon:#ffd34d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Unbounded,Manrope,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg);padding:0 16px;font-weight:700}
+button:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid var(--lemon);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:relative;overflow:hidden;background:var(--pink) radial-gradient(circle at 85% 20%,#e8344f,transparent 55%);color:#fff;padding:clamp(24px,4vw,48px) max(5vw,16px) 0}
+.top .wrap{position:relative;z-index:1}
+.snow{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(3px 3px at 80px 120px,#fff,transparent),radial-gradient(2px 2px at 150px 60px,#fff,transparent),radial-gradient(3px 3px at 210px 160px,#fff,transparent),radial-gradient(2px 2px at 260px 20px,#fff,transparent);background-size:300px 200px;opacity:.6;animation:snow 12s linear infinite}
+@keyframes snow{to{background-position:0 200px}}
+.top h1 span{color:var(--lemon)}
+.count{display:inline-block;margin-top:14px!important;background:#fff;color:#c8102e;font-weight:800;border-radius:999px;padding:4px 14px}
+.top h1{font-size:clamp(30px,5.4vw,52px);font-weight:800}
+.top p{margin:10px 0 0;max-width:60ch;opacity:.95}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-top:22px;padding-bottom:0;scrollbar-width:none}
+.tab{flex:none;border:0;border-radius:14px 14px 0 0;background:rgba(255,255,255,.22);color:#fff;padding:0 18px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tab.add{background:transparent;border:2px dashed rgba(255,255,255,.7);border-bottom:0}
+</style>
+<header class="top"><div class="snow"></div>
+  <div class="wrap">
+    <h1>Новорічний тір-лист <span>подарунків</span></h1>
+    <p>Розклади подарунки по тірах: S+ — хочу найбільше, D — ну таке. Тягни наліпки по рядах (або тапни наліпку, а потім рядок). Додавай свої, перейменовуй списки — все запам'ятовується в цьому браузері.</p>
+    <p class="count" id="count"></p>
+    <div class="tabs" id="tabs" role="tablist"></div>
+  </div>
+</header>
+
+<style>
+.board{padding:20px max(5vw,16px) 8px}
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.head input{font-family:Unbounded,sans-serif;font-weight:600;font-size:clamp(20px,3vw,28px);border:0;border-bottom:2px dashed var(--line);background:none;padding:4px 0;flex:1 1 260px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tiers{border:2px solid var(--ink);border-radius:18px;overflow:hidden}
+.row{display:grid;grid-template-columns:clamp(64px,11vw,120px) minmax(0,1fr);border-top:2px solid var(--ink)}
+.row:first-child{border-top:0}
+.lab{display:grid;place-items:center;text-align:center;font-family:Unbounded,sans-serif;font-weight:800;font-size:clamp(20px,3.4vw,34px);color:#2b0c1c;padding:8px;line-height:1}
+.lab small{display:block;font:700 12px/1.2 Manrope,sans-serif;margin-top:4px}
+.zone{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;padding:10px;min-height:76px;background:var(--soft);transition:background .15s}
+.zone.over{background:color-mix(in srgb,var(--lemon) 45%,var(--soft))}
+.zone.target{outline:3px dashed var(--pink);outline-offset:-6px;cursor:pointer}
+.chip{position:relative;display:inline-flex;align-items:center;gap:8px;background:var(--bg);border:2px solid var(--ink);border-radius:12px;padding:8px 12px;min-height:44px;font-weight:700;user-select:none;touch-action:none;cursor:grab;box-shadow:3px 3px 0 var(--ink);max-width:100%;overflow-wrap:anywhere}
+.chip.sel{background:var(--lemon);color:#2b0c1c}
+.chip.ghost{position:fixed;z-index:50;pointer-events:none;transform:rotate(-3deg) scale(1.05);box-shadow:6px 8px 0 var(--ink)}
+.chip.dim{opacity:.3}
+.chip.pop{animation:pop .35s ease}
+@keyframes pop{40%{transform:scale(1.15) rotate(2deg)}}
+.chip .x{display:none;border:0;background:#2b0c1c;color:#fff;min-height:28px;width:28px;padding:0;border-radius:8px;font-size:16px;line-height:1}
+.chip.sel .x{display:inline-block}
+.pool{margin-top:18px;border:2px dashed var(--line);border-radius:18px}
+.pool h2{font-size:16px;padding:12px 14px 0}
+.pool .zone{background:transparent;min-height:90px}
+.empty{color:var(--plum);opacity:.7;padding:6px}
+.add{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.add input{flex:1 1 240px;min-height:44px;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg)}
+.primary{background:var(--pink);border-color:var(--pink);color:#fff}
+.note{font-size:13px;color:var(--plum);margin:10px 0 0}
+@media(max-width:600px){.tools button{flex:1}.zone{padding:8px}}
+</style>
+<main class="board wrap">
+  <div class="head">
+    <input id="title" aria-label="Назва списку" maxlength="60">
+    <div class="tools">
+      <button id="shuffle" type="button">Все в запас</button>
+      <button id="del" type="button">Видалити список</button>
+    </div>
+  </div>
+  <div class="tiers" id="tiers"></div>
+  <section class="pool">
+    <h2>Ще не оцінено</h2>
+    <div class="zone" id="pool" data-zone="pool"></div>
+  </section>
+  <form class="add" id="addForm">
+    <input id="newItem" placeholder="Нова наліпка, напр. «наш перший поцілунок»" maxlength="80" aria-label="Нова наліпка">
+    <button class="primary" type="submit">Додати</button>
+  </form>
+  <p class="note">Наліпки на старті — приклади, заміни їх на ваші. Тапни наліпку, щоб виділити: з'явиться × для видалення.</p>
+</main>
+
+<style>
+.fun{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;padding:12px max(5vw,16px) 8px}
+.card{border:2px solid var(--ink);border-radius:18px;padding:20px;box-shadow:5px 5px 0 var(--ink);display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.card h2{font-size:22px}.card p{margin:0}
+.spin{width:100%;min-height:96px;display:grid;place-items:center;text-align:center;border-radius:14px;background:var(--pink);color:#fff;font:800 clamp(20px,3.2vw,28px)/1.15 Unbounded,sans-serif;padding:12px}
+.spin.win{background:var(--lemon);color:#2b0c1c}
+.card textarea{width:100%;min-height:140px;font:14px/1.4 Manrope,sans-serif;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,120px);background:#2b0c1c;color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;z-index:60;transition:transform .3s;max-width:calc(100vw - 32px);text-align:center}
+.toast.on{transform:translate(-50%,0)}
+.cf{position:fixed;width:10px;height:10px;border-radius:2px;z-index:55;pointer-events:none}
+</style>
+<section class="fun wrap">
+  <div class="card">
+    <h2>Санта-рулетка</h2>
+    <p>Не знаєш, що з S+ і S обрати? Санта крутить серед усіх списків.</p>
+    <div class="spin" id="spin" aria-live="polite">Тисни «Крутити»</div>
+    <button class="primary" id="spinBtn" type="button">Крутити</button>
+  </div>
+  <div class="card">
+    <h2>Відправ мені список бажань</h2>
+    <p>Скопіюй свій рейтинг і скинь у месенджер, щоб Дід Мороз нічого не переплутав.</p>
+    <button class="primary" id="copyBtn" type="button">Скопіювати мій вибір</button>
+    <textarea id="copyBox" hidden readonly aria-label="Текст для копіювання"></textarea>
+  </div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+
+<style>
+.foot{padding:28px max(5vw,16px) 40px;text-align:center}
+.foot h2{font-size:clamp(20px,3vw,30px);color:var(--pink)}
+.foot p{margin:8px auto 0;max-width:50ch}
+</style>
+<footer class="foot">
+  <h2>З Новим роком! Ти — завжди S+</h2>
+  <p>Розклади все чесно, а Дід Мороз (тобто я) подивиться, що потрапило в S+.</p>
+</footer>
+
+<script>
+{
+const TIERS=[
+ {k:'SS',n:'S+',d:'поза шкалою',c:'#ff3d7f'},
+ {k:'S',n:'S',c:'#ff7f7f'},
+ {k:'A',n:'A',c:'#ffbf7f'},
+ {k:'B',n:'B',c:'#ffdf7f'},
+ {k:'C',n:'C',c:'#bfff7f'},
+ {k:'D',n:'D',c:'#7fbfff'}];
+const mk=(name,items)=>({id:Math.random().toString(36).slice(2,9),name,t:{SS:[],S:[],A:[],B:[],C:[],D:[]},pool:items});
+const SEED=()=>[
+ mk('Новорічне',['Адвент-календар','Новорічний светр','Парні піжами','Гірлянда для кімнати','Ялинкові іграшки з нашими іменами','Сніжна куля','Какао-набір','Новорічна свічка','Мандарини з сюрпризом','Шкарпетки з оленями','Святковий бокс-сюрприз','Вінок на двері','Ялинка в горщику','Пряниковий будиночок','Набір для глінтвейну','Музична скринька','Новорічна фотосесія','Лист від Діда Мороза']),
+ mk('Одяг',['Куртка','Пуховик','Пальто','Еко-шуба','Худі оверсайз','Светр','Кардиган','Кросівки','Чоботи','Уггі','Сукня','Джинси','Спортивний костюм','Піжама','Халат','Шарф','Шапка','Рукавиці','Сумка','Рюкзак','Ремінь','Пухнасті капці','Шкарпетки з приколом']),
+ mk('Краса й аромати',['Парфуми','Набір мініатюр парфумів','Набір косметики','Помада','Палетка тіней','Туш','Догляд для обличчя','Набір масок','Масажер для обличчя','Фен або стайлер','Дайсон (мрія)','Набір для ванни','Бомбочки для ванни','Свічки з ароматом','Аромадифузор','Крем для рук','Лосьйон для тіла','Сертифікат у салон','Манікюр','Косметичка','Дзеркало з підсвіткою']),
+ mk('Прикраси',['Каблучка','Сережки','Кольє','Браслет','Підвіска з ініціалами','Годинник','Шкатулка для прикрас','Заколки','Окуляри від сонця','Парні браслети','Браслет із шармами','Брошка','Гравіювання з нашою датою']),
+ mk('Техніка',['Навушники','Бездротові навушники','Телефон','Планшет','Смарт-годинник','Фотоапарат-миттєвка','Колонка','Ноутбук','Ігрова консоль','Електронна книга','Нічник-проєктор','Павербанк','Міні-фотопринтер','Кавомашина','Електроковдра','Робот-пилосос','Бездротова зарядка','Кільцева лампа']),
+ mk('Враження',['Подорож удвох','Карпати взимку','Будиночок у лісі','Концерт','Ресторан','СПА на двох','Фотосесія','Гончарний майстер-клас','Кулінарний майстер-клас','Квест','VIP-зал у кіно','Каток','Лижі чи сноуборд','Політ на повітряній кулі','Прогулянка на конях','Стендап','Театр','Аквапарк','Побачення-сюрприз']),
+ mk('Затишок',['Плед','Подушка-обіймашка','Нічник','Лампа-місяць','Кімнатна рослина','Гарна постільна білизна','Чашка мрії','Чайний набір','Кавовий набір','Карта зоряного неба нашої дати','Пухнастий килимок','Органайзер для дрібниць']),
+ mk('Смаколики',['Шоколадний набір','Макаруни','Торт на замовлення','Полуниця в шоколаді','Бокс снеків з різних країн','Набір чаю','Мед-крем','Подарунковий кошик','Піца-сюрприз','Суші-сет','Сирна тарілка','Величезний кіндер']),
+ mk('Хобі й розваги',['Книга','Настільна гра','Набір для малювання','Картина за номерами','Алмазна мозаїка','Пазл з нашого фото','Набір для вишивки','LEGO','Підписка на фільми','Підписка на музику','Гра на консоль чи ПК','Скетчбук і маркери','Набір для створення свічок','Онлайн-курс на вибір']),
+ mk('Милі дрібниці',['Букет квітів','Вічна троянда','Плюшева іграшка','Величезний ведмідь','Фотоальбом наших фото','Лист від руки','Чашка з фото','Банка з записками','Парні брелоки','Магніт з фото','Листівка','Повітряні кульки']),
+ mk('Купони від мене',['Купон: мию посуд тиждень','Купон: масаж спини','Купон: виграний спір','Купон: день без моїх ігор','Купон: сніданок у ліжко','Купон: фільм без суперечок','Купон: 100 обіймів','Купон: шопінг, і я не скиглю','Купон: шаурма о третій ночі','Купон: перемога в будь-якій сварці','Я сам у бантику']),
+ mk('Наші побачення',['Перше побачення','Нічна прогулянка містом','Кіно вдома під пледом','Кав\'ярня, де ми просиділи 3 години','Поїздка за місто','Пікнік','Готували разом','Коли просто лежали й балакали']),
+ mk('Ти, коли…',['ти сонна зранку','ти смієшся з мого тупого жарту','ти голодна й тому зла','ти в моєму худі','ти танцюєш на кухні','ти обираєш фільм пів години','ти засинаєш на середині серії']),
+ mk('Чому ти найкраща',['Твій сміх','Як ти мене підтримуєш','Твої обійми','Твоя усмішка','Як ти пахнеш','Що ти терпиш мої ігри'])];
+let st;
+try{st=JSON.parse(localStorage.getItem('tl-us4'))}catch(e){}
+if(!st||!Array.isArray(st.lists)||!st.lists.length)st={cur:0,lists:SEED()};
+const save=()=>{try{localStorage.setItem('tl-us4',JSON.stringify(st))}catch(e){}};
+const L=()=>st.lists[Math.min(st.cur,st.lists.length-1)];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+let sel=null,popIdx=null;
+
+const arr=z=>z==='pool'?L().pool:L().t[z];
+const chips=(z)=>{const a=arr(z);if(!a.length&&z==='pool')return '<span class="empty">Усе розкладено. Додай ще щось нижче.</span>';
+ return a.map((s,i)=>`<div class="chip${sel&&sel.z===z&&sel.i===i?' sel':''}${popIdx&&popIdx.z===z&&popIdx.i===i?' pop':''}" tabindex="0" data-z="${z}" data-i="${i}"><span>${esc(s)}</span><button class="x" type="button" aria-label="Видалити" data-del>×</button></div>`).join('')};
+
+function render(){
+ $('tabs').innerHTML=st.lists.map((l,i)=>`<button class="tab" role="tab" type="button" aria-selected="${i===st.cur}" data-tab="${i}">${esc(l.name||'Без назви')}</button>`).join('')+'<button class="tab add" type="button" id="newList">+ Новий список</button>';
+ $('title').value=L().name;
+ $('tiers').innerHTML=TIERS.map(t=>`<div class="row"><div class="lab" style="background:${t.c}">${t.n}${t.d?`<small>${t.d}</small>`:''}</div><div class="zone${sel?' target':''}" data-zone="${t.k}">${chips(t.k)}</div></div>`).join('');
+ $('pool').innerHTML=chips('pool');$('pool').classList.toggle('target',!!sel);
+ popIdx=null;save();
+}
+
+function move(from,to,before){
+ const a=arr(from.z),[item]=a.splice(from.i,1);
+ const b=arr(to);let idx=before==null?b.length:before;
+ if(from.z===to&&before!=null&&from.i<before)idx--;
+ b.splice(idx,0,item);popIdx={z:to,i:idx};sel=null;render();
+ if(from.z!==to&&PH[to]){toast(pick(PH[to]));if(to!=='D'){const c=document.querySelector('.chip.pop');if(c){const r=c.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2)}}}
+}
+
+// tabs
+$('tabs').addEventListener('click',e=>{
+ const t=e.target.closest('[data-tab]');
+ if(t){st.cur=+t.dataset.tab;sel=null;render();return}
+ if(e.target.id==='newList'){st.lists.push(mk('Новий список',[]));st.cur=st.lists.length-1;sel=null;render();$('title').focus();$('title').select()}
+});
+$('title').addEventListener('input',e=>{L().name=e.target.value;save();const b=document.querySelector('.tab[aria-selected=true]');if(b)b.textContent=e.target.value||'Без назви'});
+$('del').addEventListener('click',()=>{
+ const b=$('del');
+ if(b.dataset.armed){st.lists.splice(st.cur,1);if(!st.lists.length)st.lists=SEED();st.cur=0;delete b.dataset.armed;b.textContent='Видалити список';render();return}
+ b.dataset.armed=1;b.textContent='Точно? Тисни ще раз';setTimeout(()=>{delete b.dataset.armed;b.textContent='Видалити список'},3000);
+});
+$('shuffle').addEventListener('click',()=>{const l=L();for(const k in l.t){l.pool.push(...l.t[k]);l.t[k]=[]}sel=null;render()});
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('newItem').value.trim();if(!v)return;L().pool.push(v);$('newItem').value='';popIdx={z:'pool',i:L().pool.length-1};render();$('newItem').focus()});
+
+// drag + tap
+let drag=null;
+document.addEventListener('pointerdown',e=>{
+ const c=e.target.closest('.chip');if(!c||e.target.closest('[data-del]')||e.button>0)return;
+ drag={z:c.dataset.z,i:+c.dataset.i,el:c,x:e.clientX,y:e.clientY,moved:false,g:null};
+});
+document.addEventListener('pointermove',e=>{
+ if(!drag)return;
+ if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+ if(!drag.moved){drag.moved=true;const g=drag.el.cloneNode(true);g.classList.add('ghost');g.classList.remove('sel');document.body.appendChild(g);drag.g=g;drag.el.classList.add('dim')}
+ drag.g.style.left=(e.clientX-20)+'px';drag.g.style.top=(e.clientY-22)+'px';
+ document.querySelectorAll('.zone.over').forEach(z=>z.classList.remove('over'));
+ const z=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-zone]');if(z)z.classList.add('over');
+ if(e.clientY<40)scrollBy(0,-12);else if(e.clientY>innerHeight-40)scrollBy(0,12);
+});
+document.addEventListener('pointerup',e=>{
+ if(!drag)return;const d=drag;drag=null;
+ if(!d.moved){ // tap = select / deselect
+  if(sel&&!(sel.z===d.z&&sel.i===d.i)){move(sel,d.z,d.i);return}
+  sel=sel?null:{z:d.z,i:d.i};render();return}
+ d.g.remove();d.el.classList.remove('dim');
+ document.querySelectorAll('.zone.over').forEach(z=>z.classList.remove('over'));
+ const under=document.elementFromPoint(e.clientX,e.clientY);
+ const z=under?.closest('[data-zone]');if(!z){render();return}
+ const onChip=under.closest('.chip');
+ move({z:d.z,i:d.i},z.dataset.zone,onChip&&onChip.dataset.z===z.dataset.zone?+onChip.dataset.i:null);
+});
+document.addEventListener('pointercancel',()=>{if(drag){drag.g?.remove();drag.el.classList.remove('dim');drag=null}});
+document.addEventListener('click',e=>{
+ const x=e.target.closest('[data-del]');
+ if(x){const c=x.closest('.chip');arr(c.dataset.z).splice(+c.dataset.i,1);sel=null;render();return}
+ if(sel&&!e.target.closest('.chip')){const z=e.target.closest('[data-zone]');if(z)move(sel,z.dataset.zone,null)}
+});
+document.addEventListener('keydown',e=>{
+ const c=e.target.closest?.('.chip');
+ if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sel={z:c.dataset.z,i:+c.dataset.i};render()}
+ if(e.key==='Escape'&&sel){sel=null;render()}
+});
+
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function burst(x,y){if(RM)return;const cols=['#c8102e','#ffd34d','#fff','#2e8b57','#ff7f7f'];
+ for(let k=0;k<28;k++){const d=document.createElement('div');d.className='cf';d.style.left=x+'px';d.style.top=y+'px';d.style.background=cols[k%cols.length];document.body.appendChild(d);
+  const a=Math.random()*Math.PI*2,v=60+Math.random()*120;
+  d.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:`translate(${Math.cos(a)*v}px,${Math.sin(a)*v+120}px) rotate(${Math.random()*720}deg)`,opacity:0}],{duration:900+Math.random()*500,easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish=()=>d.remove()}}
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+const PH={SS:['Санта вже біжить у магазин','Записано золотими літерами','Ого, це прям мрія'],S:['Дуже гарний вибір','Беру на олівець'],D:['Окей, ельфи це викреслили','Зрозуміло, це не даруємо','Санта засмутився, але прийняв']};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const plural=(n,f)=>{const a=n%10,b=n%100;return f[a===1&&b!==11?0:a>=2&&a<=4&&(b<10||b>=20)?1:2]};
+(()=>{const now=new Date(),ny=new Date(now.getFullYear()+1,0,1),d=Math.ceil((ny-now)/864e5);
+ $('count').textContent=now.getMonth()===0&&now.getDate()===1?'З Новим роком!':`До Нового року ${d} ${plural(d,['день','дні','днів'])}`})();
+$('spinBtn').addEventListener('click',()=>{
+ let pool=st.lists.flatMap(l=>[...l.t.SS,...l.t.S]),note='';
+ if(!pool.length){pool=st.lists.flatMap(l=>[...l.pool,...Object.values(l.t).flat()]);note=' (поки S порожній, крутили з усього)'}
+ if(!pool.length){$('spin').textContent='Тут ще нічого немає';return}
+ const sp=$('spin'),b=$('spinBtn');sp.classList.remove('win');b.disabled=true;
+ const fin=()=>{const w=pick(pool);sp.textContent=w;sp.classList.add('win');b.disabled=false;const r=sp.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2);if(note)toast('Санта обрав'+note)};
+ if(RM){fin();return}
+ let n=0,delay=50;const step=()=>{sp.textContent=pick(pool);n++;if(n>22){fin();return}delay*=1.12;setTimeout(step,delay)};step();
+});
+$('copyBtn').addEventListener('click',async()=>{
+ const names={SS:'S+',S:'S',A:'A',B:'B',C:'C',D:'D'};let out=['Мій новорічний тір-лист подарунків',''];
+ for(const l of st.lists){const rows=Object.keys(names).filter(k=>l.t[k].length).map(k=>`${names[k]}: ${l.t[k].join(', ')}`);if(rows.length)out.push(l.name.toUpperCase(),...rows,'')}
+ if(out.length===2)out.push('Я ще нічого не розклала :)');
+ const txt=out.join('\n').trim();
+ try{await navigator.clipboard.writeText(txt);toast('Скопійовано! Встав у месенджер')}
+ catch(e){const bx=$('copyBox');bx.hidden=false;bx.value=txt;bx.focus();bx.select();toast('Виділи текст і скопіюй вручну')}
+});
+render();
+}
+</script>
+</body>
+</html>
