@@ -88,7 +88,6 @@ button:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid v
     <input id="title" aria-label="Назва списку" maxlength="60">
     <div class="tools">
       <button id="shuffle" type="button">Все в запас</button>
-      <button id="del" type="button">Видалити список</button>
     </div>
   </div>
   <div class="tiers" id="tiers"></div>
@@ -217,11 +216,6 @@ $('tabs').addEventListener('click',e=>{
  if(e.target.id==='newList'){st.lists.push(mk('Новий список',[]));st.cur=st.lists.length-1;sel=null;render();$('title').focus();$('title').select()}
 });
 $('title').addEventListener('input',e=>{L().name=e.target.value;save();const b=document.querySelector('.tab[aria-selected=true]');if(b)b.textContent=e.target.value||'Без назви'});
-$('del').addEventListener('click',()=>{
- const b=$('del');
- if(b.dataset.armed){st.lists.splice(st.cur,1);if(!st.lists.length)st.lists=SEED();st.cur=0;delete b.dataset.armed;b.textContent='Видалити список';render();return}
- b.dataset.armed=1;b.textContent='Точно? Тисни ще раз';setTimeout(()=>{delete b.dataset.armed;b.textContent='Видалити список'},3000);
-});
 $('shuffle').addEventListener('click',()=>{const l=L();for(const k in l.t){l.pool.push(...l.t[k]);l.t[k]=[]}sel=null;render()});
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('newItem').value.trim();if(!v)return;L().pool.push(v);$('newItem').value='';popIdx={z:'pool',i:L().pool.length-1};render();$('newItem').focus()});
 
