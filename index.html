@@ -108,6 +108,8 @@ button:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid v
 .card h2{font-size:22px}.card p{margin:0}
 .spin{width:100%;min-height:96px;display:grid;place-items:center;text-align:center;border-radius:14px;background:var(--pink);color:#fff;font:800 clamp(20px,3.2vw,28px)/1.15 Unbounded,sans-serif;padding:12px}
 .spin.win{background:var(--lemon);color:#2b0c1c}
+.spinrow{display:flex;flex-wrap:wrap;gap:8px;width:100%}.spinrow button{flex:1 1 200px;max-width:100%;padding-block:8px;overflow-wrap:anywhere}
+.spinrow button:disabled{opacity:.6;cursor:wait}
 .card textarea{width:100%;min-height:140px;font:14px/1.4 Manrope,sans-serif;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,120px);background:#2b0c1c;color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;z-index:60;transition:transform .3s;max-width:calc(100vw - 32px);text-align:center}
 .toast.on{transform:translate(-50%,0)}
@@ -116,9 +118,9 @@ button:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid v
 <section class="fun wrap">
   <div class="card">
     <h2>Санта-рулетка</h2>
-    <p>Не знаєш, що з S+ і S обрати? Санта крутить серед усіх списків.</p>
-    <div class="spin" id="spin" aria-live="polite">Тисни «Крутити»</div>
-    <button class="primary" id="spinBtn" type="button">Крутити</button>
+    <p>Не знаєш, що з S+ і S обрати? Санта крутить серед усіх списків або тільки серед вкладки, яка відкрита.</p>
+    <div class="spin" id="spin" aria-live="polite">Обери, звідки крутити</div>
+    <div class="spinrow"><button class="primary" id="spinBtn" type="button">Крутити з усіх</button><button class="primary" id="spinTab" type="button">З цієї вкладки</button></div>
   </div>
   <div class="card">
     <h2>Відправ мені список бажань</h2>
@@ -198,7 +200,7 @@ function render(){
  $('title').value=L().name;
  $('tiers').innerHTML=TIERS.map(t=>`<div class="row"><div class="lab" style="background:${t.c}">${t.n}${t.d?`<small>${t.d}</small>`:''}</div><div class="zone${sel?' target':''}" data-zone="${t.k}">${chips(t.k)}</div></div>`).join('');
  $('pool').innerHTML=chips('pool');$('pool').classList.toggle('target',!!sel);
- popIdx=null;save();
+ popIdx=null;save();if(typeof spinLabel==='function')spinLabel();
 }
 
 function move(from,to,before){
@@ -215,7 +217,7 @@ $('tabs').addEventListener('click',e=>{
  if(t){st.cur=+t.dataset.tab;sel=null;render();return}
  if(e.target.id==='newList'){st.lists.push(mk('Новий список',[]));st.cur=st.lists.length-1;sel=null;render();$('title').focus();$('title').select()}
 });
-$('title').addEventListener('input',e=>{L().name=e.target.value;save();const b=document.querySelector('.tab[aria-selected=true]');if(b)b.textContent=e.target.value||'Без назви'});
+$('title').addEventListener('input',e=>{L().name=e.target.value;save();const b=document.querySelector('.tab[aria-selected=true]');if(b)b.textContent=e.target.value||'Без назви';spinLabel()});
 $('shuffle').addEventListener('click',()=>{const l=L();for(const k in l.t){l.pool.push(...l.t[k]);l.t[k]=[]}sel=null;render()});
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('newItem').value.trim();if(!v)return;L().pool.push(v);$('newItem').value='';popIdx={z:'pool',i:L().pool.length-1};render();$('newItem').focus()});
 
@@ -269,15 +271,18 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const plural=(n,f)=>{const a=n%10,b=n%100;return f[a===1&&b!==11?0:a>=2&&a<=4&&(b<10||b>=20)?1:2]};
 (()=>{const now=new Date(),ny=new Date(now.getFullYear()+1,0,1),d=Math.ceil((ny-now)/864e5);
  $('count').textContent=now.getMonth()===0&&now.getDate()===1?'З Новим роком!':`До Нового року ${d} ${plural(d,['день','дні','днів'])}`})();
-$('spinBtn').addEventListener('click',()=>{
- let pool=st.lists.flatMap(l=>[...l.t.SS,...l.t.S]),note='';
- if(!pool.length){pool=st.lists.flatMap(l=>[...l.pool,...Object.values(l.t).flat()]);note=' (поки S порожній, крутили з усього)'}
- if(!pool.length){$('spin').textContent='Тут ще нічого немає';return}
- const sp=$('spin'),b=$('spinBtn');sp.classList.remove('win');b.disabled=true;
- const fin=()=>{const w=pick(pool);sp.textContent=w;sp.classList.add('win');b.disabled=false;const r=sp.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2);if(note)toast('Санта обрав'+note)};
+function spin(lists,where){
+ let pool=lists.flatMap(l=>[...l.t.SS,...l.t.S]),note='';
+ if(!pool.length){pool=lists.flatMap(l=>[...l.pool,...Object.values(l.t).flat()]);note=`: S+ і S ${where} порожні, тож крутив з усього`}
+ if(!pool.length){$('spin').classList.remove('win');$('spin').textContent='Тут ще нічого немає';return}
+ const sp=$('spin'),bs=[$('spinBtn'),$('spinTab')];sp.classList.remove('win');bs.forEach(b=>b.disabled=true);
+ const fin=()=>{const w=pick(pool);sp.textContent=w;sp.classList.add('win');bs.forEach(b=>b.disabled=false);const r=sp.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2);if(note)toast('Санта'+note)};
  if(RM){fin();return}
  let n=0,delay=50;const step=()=>{sp.textContent=pick(pool);n++;if(n>22){fin();return}delay*=1.12;setTimeout(step,delay)};step();
-});
+}
+$('spinBtn').addEventListener('click',()=>spin(st.lists,'усіх списків'));
+$('spinTab').addEventListener('click',()=>spin([L()],'цієї вкладки'));
+const spinLabel=()=>{const b=$('spinTab');if(b)b.textContent='Тільки «'+(L().name||'Без назви')+'»'};
 $('copyBtn').addEventListener('click',async()=>{
  const names={SS:'S+',S:'S',A:'A',B:'B',C:'C',D:'D'};let out=['Мій новорічний тір-лист подарунків',''];
  for(const l of st.lists){const rows=Object.keys(names).filter(k=>l.t[k].length).map(k=>`${names[k]}: ${l.t[k].join(', ')}`);if(rows.length)out.push(l.name.toUpperCase(),...rows,'')}
